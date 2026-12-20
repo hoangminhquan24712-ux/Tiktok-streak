@@ -56,7 +56,12 @@
   .qr-wrap { background: #fff; border-radius: 14px; padding: 14px; display: grid; place-items: center; min-height: 240px; margin: 0 0 10px; color: #555; text-align: center; }
   .qr-wrap img { width: 100%; max-width: 320px; image-rendering: pixelated; }
   .form { display: grid; gap: 8px; }
-  #remoteImg { width: 100%; border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; user-select: none; display: block; background: #fff; min-height: 200px; }
+  #remoteImg { width: 100%; border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; display: block; background: #fff; min-height: 200px; }
+  #remoteImg.dragmode { touch-action: none; outline: 3px solid var(--fire); }
+  #dragMode.on { background: var(--fire); color: #111; border-color: var(--fire); }
+  .vmsg { margin-bottom: 10px; font-size: 13.5px; }
+  .vmsg .bad { color: var(--err); font-weight: 600; display: block; }
+  .vmsg .tip { display: block; margin-top: 6px; padding: 8px 10px; border-radius: 8px; background: #2a1a10; color: #ffcf9a; }
   #verifyBox { background: #14141a; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
   .vtitle { font-size: 18px; font-weight: 700; margin-bottom: 2px; }
   .vitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
@@ -141,7 +146,7 @@
       <div class="help" id="remoteMsg" style="margin-bottom:10px"></div>
       <div id="verifyBox" hidden>
         <div class="vtitle" id="vTitle"></div>
-        <div class="sub" id="vDesc" style="margin-bottom:10px"></div>
+        <div class="sub vmsg" id="vDesc"></div>
         <div class="vitems" id="vItems"></div>
         <div class="row" id="vCodeRow" hidden style="margin-top:10px;flex-wrap:nowrap">
           <input id="vCode" class="grow" inputmode="numeric" autocomplete="one-time-code" placeholder="Nhập mã xác minh TikTok gửi cho bạn" maxlength="12">
@@ -155,7 +160,9 @@
         <button class="primary" id="remoteSend">Gõ</button>
         <button class="ghost" data-key="Backspace" title="Xoá 1 ký tự">⌫</button>
         <button class="ghost" data-key="Enter">Enter</button>
+        <button class="ghost" id="dragMode" type="button" title="Bật khi cần kéo trên màn hình TikTok (vd: kéo mảnh ghép xác minh)">✋ Kéo</button>
       </div>
+      <div class="help" style="margin-top:6px">Chạm nhẹ lên ảnh = bấm. Vuốt = cuộn trang. Cần kéo (mảnh ghép…) thì bật <b>✋ Kéo</b> trước.</div>
     </div>
   </div>
 </div>
@@ -396,7 +403,15 @@ function renderVerify(v) {
   const codeStepChanged = !verifyKey || JSON.parse(verifyKey).codeBoxes !== v.codeBoxes;
   verifyKey = key;
   $('#vTitle').textContent = v.title || 'Xác minh tài khoản';
-  $('#vDesc').textContent = v.desc || '';
+  const parts = String(v.desc || '').split(' · ').map((x) => x.trim()).filter(Boolean);
+  const BAD = /đạt số lần|thử lại sau|tối đa|quá nhiều|không (đúng|hợp lệ|chính xác)|sai mã|mã sai|hết hạn|too many|try again|limit|incorrect|invalid|expired/i;
+  const errs = parts.filter((x) => BAD.test(x));
+  const limited = errs.some((x) => /đạt số lần|tối đa|quá nhiều|thử lại sau|too many|try again|limit/i.test(x));
+  $('#vDesc').innerHTML = parts.map((x) => BAD.test(x) ? `<span class="bad">⚠ TikTok báo: ${esc(x)}</span>` : `<span>${esc(x)}</span>`).join(' ') +
+    (limited ? '<span class="tip">TikTok đang tạm khoá việc gửi mã vì đã yêu cầu quá nhiều lần — bấm gửi lại lúc này sẽ không có mã. Hãy đợi một lúc (thường vài tiếng) rồi thử lại, hoặc quay lại bước trước (nút ‹ trên màn hình TikTok) và chọn cách xác minh khác như <b>Mật khẩu</b>.</span>' : '');
+  const errKey = errs.join('|');
+  if (errKey && errKey !== renderVerify.lastErr) toast('TikTok báo: ' + errs[0], true);
+  renderVerify.lastErr = errKey;
   $('#vItems').innerHTML = v.items.map((it) => {
     const ic = methodIcon(it.label + ' ' + it.detail);
     return `<button type="button" data-vid="${esc(it.id)}" class="${ic ? 'method' : ''}" ${it.disabled ? 'disabled' : ''}>${ic ? `<span class="ic">${ic}</span>` : ''}<span><b>${esc(it.label)}</b>${it.detail ? `<span class="dt">${esc(it.detail)}</span>` : ''}</span></button>`;
@@ -420,20 +435,39 @@ $('#vCodeBtn').onclick = () => {
 };
 $('#vCode').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#vCodeBtn').click(); } };
 
-// Bấm / kéo trên ảnh → trình duyệt ẩn trên Vercel (toạ độ theo kích thước thật của trang TikTok)
-let drag = null;
+// Bấm / kéo trên ảnh → trình duyệt ẩn trên Vercel (toạ độ theo kích thước thật của trang TikTok).
+// Điện thoại: chạm nhẹ = bấm, vuốt = cuộn trang (KHÔNG gửi gì sang TikTok); chỉ khi bật "✋ Kéo" thì vuốt mới thành kéo.
+// Chuột (máy tính): bấm và kéo như bình thường.
+let drag = null, dragMode = false;
 const toPage = (e) => {
   const img = $('#remoteImg'), r = img.getBoundingClientRect();
   return [Math.round((e.clientX - r.left) * img.naturalWidth / r.width), Math.round((e.clientY - r.top) * img.naturalHeight / r.height), Math.round(performance.now())];
 };
-$('#remoteImg').onpointerdown = (e) => { e.preventDefault(); $('#remoteImg').setPointerCapture(e.pointerId); drag = [toPage(e)]; };
-$('#remoteImg').onpointermove = (e) => { if (drag) { const p = toPage(e), l = drag[drag.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= 2) drag.push(p); } };
+$('#dragMode').onclick = () => {
+  dragMode = !dragMode;
+  $('#dragMode').classList.toggle('on', dragMode);
+  $('#remoteImg').classList.toggle('dragmode', dragMode);
+  toast(dragMode ? 'Đang bật kéo: vuốt trên ảnh sẽ kéo trên TikTok' : 'Đã tắt kéo: vuốt trên ảnh để cuộn trang');
+};
+$('#remoteImg').onpointerdown = (e) => {
+  const canDrag = e.pointerType !== 'touch' || dragMode;
+  if (canDrag) { e.preventDefault(); $('#remoteImg').setPointerCapture(e.pointerId); }
+  drag = { canDrag, path: [toPage(e)], x: e.clientX, y: e.clientY, t: Date.now() };
+};
+$('#remoteImg').onpointermove = (e) => {
+  if (!drag || !drag.canDrag) return;
+  const p = toPage(e), l = drag.path[drag.path.length - 1];
+  if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= 2) drag.path.push(p);
+};
+$('#remoteImg').onpointercancel = () => { drag = null; }; // trình duyệt chuyển sang cuộn trang
 $('#remoteImg').onpointerup = (e) => {
   if (!drag) return;
-  const path = [...drag, toPage(e)]; drag = null;
-  const [a, b] = [path[0], path[path.length - 1]];
-  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 6) loginAct('/api/login/action', { type: 'click', x: a[0], y: a[1] });
-  else loginAct('/api/login/action', { type: 'drag', path });
+  const d = drag; drag = null;
+  const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
+  const tap = moved < (e.pointerType === 'touch' ? 12 : 6) && Date.now() - d.t < 800;
+  if (tap) return loginAct('/api/login/action', { type: 'click', x: d.path[0][0], y: d.path[0][1] });
+  if (d.canDrag) loginAct('/api/login/action', { type: 'drag', path: [...d.path, toPage(e)] });
+  // vuốt khi chưa bật "Kéo" = cuộn trang → không gửi gì
 };
 $('#remoteSend').onclick = () => { const t = $('#remoteText').value; if (!t) return; $('#remoteText').value = ''; loginAct('/api/login/action', { type: 'type', text: t }); };
 $('#remoteText').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#remoteSend').click(); } };
