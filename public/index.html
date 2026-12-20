@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Giữ chuỗi TikTok 🔥</title>
+<style>
+  :root { --bg:#0f0f12; --card:#1a1a20; --line:#2a2a33; --text:#f1f1f4; --muted:#9a9aa6; --pink:#fe2c55; --fire:#ff8a00; --ok:#3ddc84; --err:#ff5a5f; }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 24px 16px 60px; }
+  header { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.3px; }
+  .grad { background: linear-gradient(90deg, var(--fire), var(--pink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .grow { flex: 1; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  input, textarea { background: #111116; color: var(--text); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; font: inherit; min-width: 0; }
+  input:focus, textarea:focus { outline: 2px solid var(--pink); outline-offset: -1px; border-color: transparent; }
+  textarea { width: 100%; min-height: 140px; resize: vertical; }
+  button { font: inherit; border: 0; border-radius: 9px; padding: 9px 14px; cursor: pointer; background: #2b2b35; color: var(--text); }
+  button:hover { filter: brightness(1.2); }
+  button:disabled { opacity: .5; cursor: default; filter: none; }
+  button.primary { background: var(--pink); color: #fff; font-weight: 600; }
+  button.ghost { background: transparent; border: 1px solid var(--line); }
+  button.danger { background: transparent; color: var(--err); border: 1px solid #4a2a2e; }
+  .full { width: 100%; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .switch input { display: none; }
+  .switch .t { width: 42px; height: 24px; border-radius: 12px; background: #3a3a45; position: relative; transition: .2s; }
+  .switch .t::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch input:checked + .t { background: var(--ok); }
+  .switch input:checked + .t::after { left: 21px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: #333; flex: none; display: grid; place-items: center; font-weight: 700; color: #fff; }
+  .pill { font-size: 12.5px; padding: 3px 9px; border-radius: 99px; background: #23232b; color: var(--muted); white-space: nowrap; }
+  .pill.yes { background: rgba(61,220,132,.13); color: var(--ok); }
+  .pill.warn { background: rgba(255,138,0,.13); color: var(--fire); }
+  .spinner { width: 34px; height: 34px; border: 3px solid #ddd; border-top-color: var(--pink); border-radius: 50%; animation: spin .9s linear infinite; margin: 0 auto 10px; }
+  .spinner.small { width: 16px; height: 16px; border-width: 2px; margin: 0; display: inline-block; vertical-align: -3px; border-color: #555; border-top-color: var(--pink); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { color: var(--muted); text-align: center; padding: 18px 8px; }
+  .help { font-size: 13px; color: var(--muted); }
+  .tabs { display: inline-flex; background: #111116; border: 1px solid var(--line); border-radius: 9px; padding: 3px; }
+  .tabs button { padding: 5px 11px; font-size: 13.5px; background: transparent; }
+  .tabs button.on { background: #2b2b35; }
+  /* đăng nhập */
+  #login { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+  .login-box { width: 100%; max-width: 410px; text-align: center; }
+  .login-box.wide { max-width: 1040px; }
+  .login-box h1 { font-size: 30px; margin-bottom: 4px; }
+  .login-box .card { text-align: left; }
+  .warn { border-color: #5a4220; background: #211a10; }
+  .qr-wrap { background: #fff; border-radius: 14px; padding: 14px; display: grid; place-items: center; min-height: 240px; margin: 0 0 10px; color: #555; text-align: center; }
+  .qr-wrap img { width: 100%; max-width: 320px; image-rendering: pixelated; }
+  .form { display: grid; gap: 8px; }
+  #remoteImg { width: 100%; border-radius: 10px; border: 1px solid var(--line); cursor: crosshair; touch-action: none; user-select: none; display: block; background: #fff; min-height: 200px; }
+  #verifyBox { background: #14141a; border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+  .vtitle { font-size: 18px; font-weight: 700; margin-bottom: 2px; }
+  .vitems { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+  .vitems button { text-align: left; display: flex; gap: 10px; align-items: center; padding: 11px 13px; background: #23232b; border: 1px solid var(--line); }
+  .vitems button.method { border-color: var(--pink); }
+  .vitems .ic { font-size: 20px; }
+  .vitems .dt { display: block; font-size: 12.5px; color: var(--muted); }
+  .timer { font-variant-numeric: tabular-nums; }
+  /* trang chính */
+  .clock { text-align: right; line-height: 1.25; }
+  .clock .t { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .clock .d { font-size: 12.5px; color: var(--muted); }
+  .me { display: flex; align-items: center; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 99px; padding: 4px 6px 4px 4px; }
+  .me .avatar { width: 30px; height: 30px; font-size: 13px; }
+  .menu { position: relative; }
+  .menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px; min-width: 270px; box-shadow: 0 10px 30px rgba(0,0,0,.4); }
+  .menu-pop button { display: block; width: 100%; text-align: left; background: transparent; padding: 9px 10px; }
+  .menu-pop button:hover { background: #23232b; }
+  .menu-pop .sub { display: block; font-size: 12px; }
+  .friends { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .friend { background: #14141a; border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .friend.off { opacity: .55; }
+  .friend .top { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .friend .who { flex: 1; min-width: 0; }
+  .friend .name { font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .streak { font-weight: 700; color: var(--fire); white-space: nowrap; font-size: 18px; }
+  .streak.zero { color: var(--muted); font-weight: 500; }
+  .errline { font-size: 12.5px; color: var(--err); }
+  .friend .actions { display: flex; gap: 6px; }
+  .friend .actions input { flex: 1; padding: 7px 9px; }
+  .picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px; max-height: 460px; overflow: auto; padding: 2px; }
+  .pick { display: flex; gap: 10px; align-items: center; padding: 9px 12px; background: #14141a; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; user-select: none; }
+  .pick.on { border-color: var(--pink); background: rgba(254,44,85,.08); }
+  .pick input { width: 18px; height: 18px; accent-color: var(--pink); margin: 0; }
+  .pick .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pick .avatar { width: 34px; height: 34px; font-size: 14px; }
+  .pickbar { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); flex-wrap: wrap; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .list { display: flex; flex-direction: column; gap: 6px; max-height: 360px; overflow: auto; }
+  .log { font-size: 13.5px; }
+  .log .ok { color: var(--ok); } .log .err { color: var(--err); }
+  .log .time { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 8px; }
+  @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } .clock { text-align: left; } }
+  #toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #2b2b35; padding: 10px 16px; border-radius: 10px; opacity: 0; transition: .25s; pointer-events: none; max-width: 90vw; z-index: 9; }
+  #toast.show { opacity: 1; } #toast.err { background: #4a1f24; }
+</style>
+</head>
+<body>
+
+<!-- ===== Đăng nhập ===== -->
+<div id="login" hidden>
+  <div class="login-box" id="loginBox">
+    <h1 class="grad">🔥 Giữ chuỗi TikTok</h1>
+    <div class="sub" style="margin-bottom:18px">Đăng nhập TikTok của bạn để hệ thống tự giữ chuỗi mỗi ngày</div>
+    <div class="card warn" id="expired" hidden></div>
+    <div class="tabs" id="loginTabs" style="display:flex;margin-bottom:12px">
+      <button data-m="qr" class="on grow">Mã QR</button>
+      <button data-m="password" class="grow">Tài khoản & mật khẩu</button>
+    </div>
+
+    <div class="card" id="paneQr">
+      <div class="qr-wrap" id="qrWrap">Bấm nút bên dưới để lấy mã QR</div>
+      <div class="help" style="margin-bottom:12px">Trên điện thoại: mở app <b>TikTok</b> → bấm biểu tượng <b>quét mã</b> (ở ô tìm kiếm hoặc trang Hồ sơ) → quét → <b>Xác nhận đăng nhập</b>. Mỗi lượt có <b>5 phút</b>.</div>
+      <button class="primary full" id="getQr">Lấy mã QR</button>
+    </div>
+
+    <div class="card" id="panePw" hidden>
+      <form class="form" id="pwForm" autocomplete="on">
+        <input name="username" placeholder="Email hoặc TikTok ID" autocomplete="username" required>
+        <div class="row" style="flex-wrap:nowrap">
+          <input name="password" id="pwInput" class="grow" type="password" placeholder="Mật khẩu" autocomplete="current-password" required>
+          <button type="button" class="ghost" id="pwShow" title="Hiện/ẩn mật khẩu">👁</button>
+        </div>
+        <button class="primary" type="submit" id="pwSubmit">Đăng nhập</button>
+      </form>
+      <div class="help" id="pwMsg" style="margin-top:8px"></div>
+      <div class="help" style="margin-top:10px">🔒 Mật khẩu chỉ dùng để điền vào trang đăng nhập của TikTok trong lượt này, <b>không được lưu</b>. Sau khi đăng nhập, cookie được lưu (mã hoá) để không phải đăng nhập lại.</div>
+    </div>
+
+    <div class="card" id="remote" hidden>
+      <div class="row" style="margin-bottom:8px"><b class="grow">Màn hình TikTok</b><span class="pill warn timer" id="timer"></span><button class="ghost" id="cancelLogin">Huỷ</button></div>
+      <div class="help" id="remoteMsg" style="margin-bottom:10px"></div>
+      <div id="verifyBox" hidden>
+        <div class="vtitle" id="vTitle"></div>
+        <div class="sub" id="vDesc" style="margin-bottom:10px"></div>
+        <div class="vitems" id="vItems"></div>
+        <div class="row" id="vCodeRow" hidden style="margin-top:10px;flex-wrap:nowrap">
+          <input id="vCode" class="grow" inputmode="numeric" autocomplete="one-time-code" placeholder="Nhập mã xác minh TikTok gửi cho bạn" maxlength="12">
+          <button class="primary" id="vCodeBtn">Xác nhận mã</button>
+        </div>
+        <div class="help" style="margin:12px 0 6px">Hoặc bấm trực tiếp trên màn hình TikTok bên dưới:</div>
+      </div>
+      <img id="remoteImg" alt="Màn hình đăng nhập TikTok" draggable="false">
+      <div class="row" style="margin-top:10px;flex-wrap:nowrap">
+        <input id="remoteText" class="grow" placeholder="Gõ chữ / mã vào ô đang chọn trên TikTok" autocomplete="off">
+        <button class="primary" id="remoteSend">Gõ</button>
+        <button class="ghost" data-key="Backspace" title="Xoá 1 ký tự">⌫</button>
+        <button class="ghost" data-key="Enter">Enter</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== Trang chính ===== -->
+<div class="wrap" id="app" hidden>
+  <header>
+    <div class="grow"><h1 class="grad">🔥 Giữ chuỗi TikTok</h1><div class="sub" id="today"></div></div>
+    <div class="clock" title="Lịch gửi chạy theo giờ này"><div class="t" id="clock">--:--:--</div><div class="d" id="clockDate"></div></div>
+    <div class="me" id="me"></div>
+  </header>
+
+  <div class="card">
+    <div class="row">
+      <label class="switch"><input type="checkbox" id="enabled"><span class="t"></span><span id="enabledText">Tự gửi</span></label>
+      <span class="sub" style="margin-left:8px">mỗi ngày lúc</span>
+      <input type="time" id="time" style="width:120px" step="900">
+      <span class="pill" id="window"></span>
+      <span class="grow"></span>
+      <button class="primary" id="sendAll">Gửi ngay cho tất cả</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">Bạn bè đang giữ chuỗi</h2><span class="sub">🔥 = số ngày liên tiếp đã gửi</span></div>
+    <div class="friends" id="friends"></div>
+  </div>
+
+  <div class="card" id="pickCard">
+    <div class="row" style="margin-bottom:12px">
+      <div class="grow"><h2 style="margin:0">Chọn bạn bè & nhóm để giữ chuỗi</h2><div class="sub" id="convInfo"></div></div>
+      <button class="ghost" id="loadConvs">Tải lại từ TikTok</button>
+    </div>
+    <div class="row" style="margin-bottom:12px">
+      <input id="convSearch" class="grow" placeholder="🔎 Tìm theo tên…" autocomplete="off">
+      <div class="tabs" id="convTabs"><button data-f="all" class="on">Tất cả</button><button data-f="friend">Bạn bè</button><button data-f="group">Nhóm</button></div>
+    </div>
+    <div class="picker" id="convs"></div>
+    <div class="pickbar">
+      <button class="ghost" id="pickAll">Chọn tất cả</button>
+      <button class="ghost" id="pickNone">Bỏ chọn hết</button>
+      <span class="grow sub" id="pickCount"></span>
+      <button class="primary" id="pickSave">Đồng ý</button>
+    </div>
+  </div>
+
+  <div class="cols">
+    <div class="card">
+      <h2>Tin nhắn gửi ngẫu nhiên</h2>
+      <div class="sub" style="margin-bottom:8px">Mỗi dòng 1 tin. Mỗi ngày chọn ngẫu nhiên 1 tin cho mỗi người.</div>
+      <textarea id="messages"></textarea>
+      <div class="row" style="margin-top:8px"><button class="primary" id="saveMsgs">Lưu tin nhắn</button></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">Nhật ký</h2><button class="ghost" id="clearLog">Xoá</button></div>
+      <div class="list log" id="log"></div>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let st = null, serverTz, serverOffset = 0;
+
+function toast(msg, err) {
+  const t = $('#toast'); t.textContent = msg; t.className = 'show' + (err ? ' err' : '');
+  clearTimeout(toast.h); toast.h = setTimeout(() => (t.className = ''), 4000);
+}
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && !url.startsWith('/api/login')) setTimeout(refresh, 100);
+  if (!r.ok || j.ok === false) throw new Error(j.error || 'Lỗi ' + r.status);
+  return j;
+}
+const timeOf = (iso) => new Date(iso).toLocaleString('vi-VN', { timeZone: serverTz, hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+const avatar = (url, name) => url
+  ? `<img class="avatar" src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">`
+  : `<div class="avatar" style="background:hsl(${[...String(name || '?')].reduce((a, c) => a + c.charCodeAt(0), 0) % 360},55%,40%)">${esc((name || '?')[0].toUpperCase())}</div>`;
+
+function tickClock() {
+  if (!serverTz) return;
+  const now = new Date(Date.now() + serverOffset);
+  $('#clock').textContent = now.toLocaleTimeString('vi-VN', { timeZone: serverTz, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+  $('#clockDate').textContent = now.toLocaleDateString('vi-VN', { timeZone: serverTz, weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }) + ' · ' + serverTz;
+  if (login.deadline) {
+    const s = Math.max(0, Math.round((login.deadline - now.getTime()) / 1000));
+    const txt = `⏱ còn ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    $('#timer').textContent = txt;
+    const qt = $('#qrTimer'); if (qt) qt.textContent = txt;
+  }
+}
+setInterval(tickClock, 1000);
+
+// ================= ĐĂNG NHẬP =================
+// 1 lượt = 1 function trên Vercel giữ trình duyệt ≤ 5 phút, gửi trạng thái về đây qua luồng SSE
+const login = { id: null, ctrl: null, method: 'qr', deadline: null, busy: false };
+
+function setLoginTab(m) {
+  login.method = m;
+  document.querySelectorAll('#loginTabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+  $('#paneQr').hidden = m !== 'qr' || !$('#remote').hidden;
+  $('#panePw').hidden = m !== 'password' || !$('#remote').hidden;
+}
+$('#loginTabs').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b && !login.busy) setLoginTab(b.dataset.m); };
+function showRemote(on) {
+  $('#remote').hidden = !on;
+  $('#loginBox').classList.toggle('wide', on);
+  $('#loginTabs').hidden = on;
+  if (on) { $('#paneQr').hidden = true; $('#panePw').hidden = true; } else setLoginTab(login.method);
+}
+function loginIdle(msg, isErr) {
+  login.busy = false; login.id = null; login.deadline = null;
+  showRemote(false); renderVerify(null);
+  $('#getQr').disabled = false; $('#getQr').textContent = 'Lấy mã QR mới';
+  $('#pwSubmit').disabled = false; $('#pwSubmit').textContent = 'Đăng nhập';
+  if (msg) {
+    if (login.method === 'qr') $('#qrWrap').innerHTML = `<div style="color:${isErr ? '#c0392b' : '#555'}">${esc(msg)}</div>`;
+    else $('#pwMsg').textContent = msg;
+    if (isErr) toast(msg, true);
+  }
+}
+
+async function startLogin(payload) {
+  if (login.ctrl) login.ctrl.abort();
+  login.busy = true;
+  const ctrl = (login.ctrl = new AbortController());
+  try {
+    const res = await fetch('/api/login/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal });
+    if (!res.ok || !res.body) { const j = await res.json().catch(() => ({})); throw new Error(j.error || 'Không bắt đầu được lượt đăng nhập'); }
+    const reader = res.body.getReader();
+    const dec = new TextDecoder();
+    let buf = '', ended = false;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let i;
+      while ((i = buf.indexOf('\n\n')) >= 0) {
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
+        if (!line.startsWith('data:')) continue;
+        const ev = JSON.parse(line.slice(5));
+        if (ev.type === 'done' || ev.type === 'error') ended = true;
+        await onLoginEvent(ev);
+      }
+    }
+    if (!ended && login.busy) loginIdle('Kết nối bị ngắt — bấm thử lại.', true);
+  } catch (e) {
+    if (e.name !== 'AbortError') loginIdle(e.message, true);
+  }
+}
+
+async function onLoginEvent(ev) {
+  if (ev.deadline) login.deadline = ev.deadline;
+  if (ev.type === 'id') { login.id = ev.id; return; }
+  if (ev.type === 'status') {
+    if (ev.state === 'interactive' && ev.shot) {
+      if ($('#remote').hidden) showRemote(true);
+      $('#remoteImg').src = ev.shot;
+      $('#remoteMsg').textContent = ev.message;
+      renderVerify(ev.verify);
+    } else {
+      if (!$('#remote').hidden) { showRemote(false); renderVerify(null); }
+      if (login.method === 'qr') {
+        if (ev.state === 'qr' && ev.qr) $('#qrWrap').innerHTML = `<img alt="Mã QR đăng nhập TikTok" src="${ev.qr}"><div class="help" style="color:#555;margin-top:6px">${esc(ev.message)}</div><div class="help timer" id="qrTimer" style="color:#999"></div>`;
+        else $('#qrWrap').innerHTML = `<div><div class="spinner"></div>${esc(ev.message)}</div>`;
+      } else { $('#pwSubmit').innerHTML = `<span class="spinner small"></span> ${esc(ev.message)}`; }
+    }
+    return;
+  }
+  if (ev.type === 'done') {
+    try { await api('POST', '/api/login/claim', { id: login.id }); toast('Đăng nhập thành công 🎉 Cookie đã được lưu'); }
+    catch (e) { toast(e.message, true); }
+    loginIdle(); await refresh(); return;
+  }
+  if (ev.type === 'error') loginIdle(ev.message, true);
+}
+
+$('#getQr').onclick = () => {
+  if (login.busy) return $('#cancelLogin').click(); // đang chờ quét → nút này là "Huỷ"
+  $('#getQr').textContent = 'Huỷ';
+  $('#qrWrap').innerHTML = '<div><div class="spinner"></div>Đang mở TikTok… (lần đầu mất khoảng 10–20 giây)</div>';
+  startLogin({ method: 'qr' });
+};
+$('#pwShow').onclick = () => { const i = $('#pwInput'); i.type = i.type === 'password' ? 'text' : 'password'; };
+$('#pwForm').onsubmit = (e) => {
+  e.preventDefault();
+  const f = new FormData(e.target);
+  $('#pwMsg').textContent = '';
+  $('#pwSubmit').disabled = true; $('#pwSubmit').innerHTML = '<span class="spinner small"></span> Đang mở TikTok…';
+  startLogin({ method: 'password', username: f.get('username'), password: f.get('password') });
+  $('#pwInput').value = ''; // không giữ mật khẩu trên trang
+};
+$('#cancelLogin').onclick = async () => {
+  const id = login.id, ctrl = login.ctrl;
+  loginIdle('Đã huỷ.');
+  if (id) await api('POST', '/api/login/cancel', { id }).catch(() => {});
+  if (ctrl) ctrl.abort();
+};
+
+// Hộp xác minh → nút chọn phương thức + ô nhập mã
+let verifyKey = '';
+const methodIcon = (t) => /mail|@/i.test(t) ? '📧' : /SMS|điện thoại|phone/i.test(t) ? '📱' : /ứng dụng|app|authenticator/i.test(t) ? '🔐' : /mật khẩu|password/i.test(t) ? '🔑' : '';
+function renderVerify(v) {
+  $('#verifyBox').hidden = !v || (!v.items.length && !v.codeBoxes);
+  if (!v) { verifyKey = ''; return; }
+  const key = JSON.stringify(v);
+  if (key === verifyKey) return;
+  const codeStepChanged = !verifyKey || JSON.parse(verifyKey).codeBoxes !== v.codeBoxes;
+  verifyKey = key;
+  $('#vTitle').textContent = v.title || 'Xác minh tài khoản';
+  $('#vDesc').textContent = v.desc || '';
+  $('#vItems').innerHTML = v.items.map((it) => {
+    const ic = methodIcon(it.label + ' ' + it.detail);
+    return `<button type="button" data-vid="${esc(it.id)}" class="${ic ? 'method' : ''}" ${it.disabled ? 'disabled' : ''}>${ic ? `<span class="ic">${ic}</span>` : ''}<span><b>${esc(it.label)}</b>${it.detail ? `<span class="dt">${esc(it.detail)}</span>` : ''}</span></button>`;
+  }).join('');
+  $('#vCodeRow').hidden = !v.codeBoxes;
+  if (v.codeBoxes && codeStepChanged) setTimeout(() => $('#vCode').focus(), 50);
+}
+async function loginAct(path, a, btn) {
+  if (!login.id) return;
+  if (btn) { btn.disabled = true; btn.dataset.t = btn.innerHTML; btn.innerHTML = '<span class="spinner small"></span> Đang thực hiện…'; }
+  try { await api('POST', path, { ...a, id: login.id }); }
+  catch (e) { toast(e.message, true); }
+  if (btn && btn.isConnected) { btn.disabled = false; btn.innerHTML = btn.dataset.t; }
+}
+$('#vItems').onclick = (e) => { const b = e.target.closest('[data-vid]'); if (b && !b.disabled) { verifyKey = ''; loginAct('/api/login/verify', { type: 'click', vid: b.dataset.vid }, b); } };
+$('#vCodeBtn').onclick = () => {
+  const code = $('#vCode').value.trim();
+  if (!code) return toast('Nhập mã xác minh trước', true);
+  $('#vCode').value = '';
+  loginAct('/api/login/verify', { type: 'code', code }, $('#vCodeBtn'));
+};
+$('#vCode').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#vCodeBtn').click(); } };
+
+// Bấm / kéo trên ảnh → trình duyệt ẩn trên Vercel (toạ độ theo kích thước thật của trang TikTok)
+let drag = null;
+const toPage = (e) => {
+  const img = $('#remoteImg'), r = img.getBoundingClientRect();
+  return [Math.round((e.clientX - r.left) * img.naturalWidth / r.width), Math.round((e.clientY - r.top) * img.naturalHeight / r.height), Math.round(performance.now())];
+};
+$('#remoteImg').onpointerdown = (e) => { e.preventDefault(); $('#remoteImg').setPointerCapture(e.pointerId); drag = [toPage(e)]; };
+$('#remoteImg').onpointermove = (e) => { if (drag) { const p = toPage(e), l = drag[drag.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= 2) drag.push(p); } };
+$('#remoteImg').onpointerup = (e) => {
+  if (!drag) return;
+  const path = [...drag, toPage(e)]; drag = null;
+  const [a, b] = [path[0], path[path.length - 1]];
+  if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 6) loginAct('/api/login/action', { type: 'click', x: a[0], y: a[1] });
+  else loginAct('/api/login/action', { type: 'drag', path });
+};
+$('#remoteSend').onclick = () => { const t = $('#remoteText').value; if (!t) return; $('#remoteText').value = ''; loginAct('/api/login/action', { type: 'type', text: t }); };
+$('#remoteText').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#remoteSend').click(); } };
+document.querySelectorAll('#remote [data-key]').forEach((b) => (b.onclick = () => loginAct('/api/login/action', { type: 'key', key: b.dataset.key })));
+
+// ================= TRANG CHÍNH =================
+let editingMsgs = false;
+function render() {
+  const s = st;
+  $('#login').hidden = s.loggedIn; $('#app').hidden = !s.loggedIn;
+  if (!s.loggedIn) {
+    const ex = s.expired;
+    $('#expired').hidden = !ex;
+    if (ex) $('#expired').innerHTML = `⚠ Phiên TikTok của <b>${esc(ex.nickName || '')}${ex.uniqueId ? ' @' + esc(ex.uniqueId) : ''}</b> đã hết hạn nên hệ thống tạm ngừng giữ chuỗi. Đăng nhập lại để tiếp tục — danh sách bạn bè vẫn được giữ nguyên.`;
+    return;
+  }
+  const pr = s.profile || {};
+  if (!$('#acctMenu') || $('#acctMenu').hidden) $('#me').innerHTML = `${avatar(pr.avatar, pr.nickName || pr.uniqueId)}
+    <span>${esc(pr.nickName || 'TikTok')} <span class="sub">@${esc(pr.uniqueId)}</span></span>
+    <span class="menu"><button class="ghost" id="acctBtn">⋯</button>
+      <span class="menu-pop" id="acctMenu" hidden>
+        <button id="logout">🚪 Đăng xuất<span class="sub">Chỉ thoát trên trình duyệt này — hệ thống vẫn tự giữ chuỗi cho bạn</span></button>
+        <button id="stopAcct" style="color:var(--err)">⛔ Ngừng giữ chuỗi<span class="sub">Xoá phiên TikTok đã lưu, hệ thống sẽ không tự gửi nữa</span></button>
+      </span></span>`;
+  $('#today').innerHTML = `Hôm nay ${s.today.split('-').reverse().join('/')} · ${s.friends.length} người` +
+    (s.cookiesSavedAt ? ` · 🍪 cookie lưu ${timeOf(s.cookiesSavedAt)}` : '') + (s.running ? ' · <span class="spinner small"></span> đang làm việc với TikTok…' : '');
+  $('#enabled').checked = s.enabled;
+  $('#enabledText').textContent = s.enabled ? 'Tự gửi: Bật' : 'Tự gửi: Tắt';
+  if (document.activeElement !== $('#time')) $('#time').value = s.time;
+  const [h, m] = s.time.split(':').map(Number), end = h * 60 + m + 30;
+  $('#window').textContent = `gửi trong khoảng ${s.time}–${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+  $('#window').title = 'Gói Vercel Hobby chạy lịch mỗi 15 phút và có thể lệch tối đa 15 phút';
+  if (!editingMsgs) $('#messages').value = s.messages.join('\n');
+  $('#sendAll').disabled = s.running || !s.friends.length;
+
+  $('#friends').innerHTML = s.friends.length ? s.friends.map((f) => `
+    <div class="friend ${f.enabled === false ? 'off' : ''}" data-id="${esc(f.id)}">
+      <div class="top">${avatar(f.avatar, f.name)}
+        <div class="who"><div class="name" title="${esc(f.name)}">${esc(f.name)}</div><div class="sub">${f.isGroup ? '👥 Nhóm' : 'Bạn bè'}</div></div>
+        <div class="streak ${f.streakDays ? '' : 'zero'}">🔥 ${f.streakDays || 0}</div></div>
+      <div class="row"><span class="pill ${f.sentToday ? 'yes' : ''}">${f.sentToday ? '✓ Hôm nay đã gửi' : '○ Hôm nay chưa gửi'}</span>${f.enabled === false ? '<span class="pill">Tạm dừng</span>' : ''}</div>
+      ${f.lastError && !f.sentToday ? `<div class="errline">⚠ ${esc(f.lastError)}</div>` : ''}
+      <div class="actions"><input placeholder="Tin nhắn (trống = ngẫu nhiên)" data-msg><button data-act="send" ${s.running ? 'disabled' : ''}>Gửi</button></div>
+      <div class="row"><button class="ghost" data-act="toggle">${f.enabled === false ? 'Bật lại' : 'Tạm dừng'}</button><button class="danger" data-act="del">Xoá</button></div>
+    </div>`).join('') : '<div class="empty">Chưa chọn ai. Tick chọn bạn bè hoặc nhóm ở bên dưới rồi bấm <b>Đồng ý</b>.</div>';
+
+  renderPicker();
+  if (!autoLoaded && !s.conversationsAt) { autoLoaded = true; loadConvs(); }
+  $('#log').innerHTML = s.log.length ? s.log.map((l) => `<div><span class="time">${timeOf(l.at)}</span><span class="${l.type}">${esc(l.text)}</span></div>`).join('') : '<div class="empty">Chưa có gì.</div>';
+}
+
+async function refresh() {
+  try {
+    const t0 = Date.now();
+    st = await (await fetch('/api/state')).json();
+    serverTz = st.serverTz;
+    serverOffset = st.serverTime - Math.round((t0 + Date.now()) / 2);
+    tickClock(); render();
+  } catch { toast('Không kết nối được máy chủ', true); }
+}
+
+$('#enabled').onchange = async (e) => { await api('POST', '/api/settings', { enabled: e.target.checked }).catch((er) => toast(er.message, true)); refresh(); };
+$('#time').onchange = async (e) => { try { await api('POST', '/api/settings', { time: e.target.value }); toast('Giờ gửi: ' + e.target.value); } catch (er) { toast(er.message, true); } refresh(); };
+$('#messages').onfocus = () => (editingMsgs = true);
+$('#saveMsgs').onclick = async () => { try { await api('POST', '/api/settings', { messages: $('#messages').value.split('\n') }); editingMsgs = false; toast('Đã lưu tin nhắn'); } catch (e) { toast(e.message, true); } refresh(); };
+$('#sendAll').onclick = async () => {
+  if (!confirm('Gửi 1 tin ngẫu nhiên cho tất cả bạn bè đang bật ngay bây giờ? (có thể mất vài phút)')) return;
+  $('#sendAll').disabled = true; toast('Đang gửi… mỗi người cách nhau khoảng 5–9 giây');
+  setTimeout(refresh, 1500);
+  try { const r = await api('POST', '/api/send-all'); toast(`Đã gửi ${r.sent}, lỗi ${r.failed}` + (r.left ? `, còn ${r.left} người — bấm lại để gửi tiếp` : '')); }
+  catch (e) { toast(e.message, true); }
+  refresh();
+};
+$('#clearLog').onclick = async () => { await api('DELETE', '/api/log').catch(() => {}); refresh(); };
+$('#me').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'acctBtn') { $('#acctMenu').hidden = !$('#acctMenu').hidden; return; }
+  if (b.id === 'logout') { await api('POST', '/api/logout').catch((er) => toast(er.message, true)); toast('Đã đăng xuất trên trình duyệt này. Hệ thống vẫn tự giữ chuỗi cho bạn.'); }
+  else if (b.id === 'stopAcct') {
+    if (!confirm('Ngừng giữ chuỗi? Phiên TikTok đã lưu sẽ bị xoá, hệ thống sẽ KHÔNG tự gửi nữa cho tới khi bạn đăng nhập lại.')) return;
+    await api('POST', '/api/account/stop').catch((er) => toast(er.message, true)); toast('Đã ngừng giữ chuỗi.');
+  } else return;
+  refresh();
+};
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu')) { const m = $('#acctMenu'); if (m) m.hidden = true; } });
+$('#friends').onclick = async (e) => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const card = b.closest('.friend'), id = card.dataset.id, f = st.friends.find((x) => x.id === id), url = '/api/friends/' + encodeURIComponent(id);
+  try {
+    if (b.dataset.act === 'send') {
+      b.disabled = true; b.innerHTML = '<span class="spinner small"></span>';
+      toast('Đang mở TikTok để gửi cho ' + f.name + '… (khoảng 20–40 giây)');
+      await api('POST', '/api/send/' + encodeURIComponent(id), { text: card.querySelector('[data-msg]').value });
+      toast('Đã gửi cho ' + f.name + ' ✓');
+    } else if (b.dataset.act === 'toggle') await api('PATCH', url, { enabled: f.enabled === false });
+    else if (b.dataset.act === 'del') { if (!confirm('Bỏ ' + f.name + ' khỏi danh sách giữ chuỗi?')) return; await api('DELETE', url); picked = null; }
+  } catch (er) { toast(er.message, true); }
+  refresh();
+};
+
+// ---- Chọn bạn bè & nhóm ----
+let picked = null, convFilter = 'all', convStamp = null, loadingConvs = false, autoLoaded = false;
+const sameSet = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
+function renderPicker(force) {
+  const s = st;
+  if (picked === null) picked = new Set(s.friends.map((f) => f.convId));
+  const convs = s.conversations || [];
+  $('#convInfo').textContent = loadingConvs ? 'Đang đọc danh sách tin nhắn trên TikTok… (khoảng 30–90 giây)' : s.conversationsAt ? `${convs.length} cuộc trò chuyện · cập nhật ${timeOf(s.conversationsAt)}` : 'Chưa tải danh sách';
+  $('#loadConvs').disabled = loadingConvs || s.running;
+  const dirty = !sameSet(picked, new Set(s.friends.map((f) => f.convId)));
+  $('#pickCount').textContent = `Đã chọn ${picked.size}` + (dirty ? ' · chưa lưu' : '');
+  $('#pickSave').disabled = !dirty;
+  if (!force && convStamp === s.conversationsAt + '|' + loadingConvs) return;
+  convStamp = s.conversationsAt + '|' + loadingConvs;
+  if (loadingConvs && !convs.length) { $('#convs').innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="spinner"></div>Đang mở Tin nhắn TikTok…</div>'; return; }
+  if (!convs.length) { $('#convs').innerHTML = '<div class="empty" style="grid-column:1/-1">Bấm <b>Tải lại từ TikTok</b> để lấy danh sách bạn bè và nhóm.</div>'; return; }
+  const qy = $('#convSearch').value.trim().toLowerCase();
+  const list = convs.filter((c) => (convFilter === 'all' || (convFilter === 'group') === c.isGroup) && (!qy || c.name.toLowerCase().includes(qy)));
+  $('#convs').innerHTML = list.length ? list.map((c) => `
+    <label class="pick ${picked.has(c.convId) ? 'on' : ''}"><input type="checkbox" data-conv="${esc(c.convId)}" ${picked.has(c.convId) ? 'checked' : ''}>
+      ${avatar(c.avatar, c.name)}<span class="nm" title="${esc(c.name)}">${esc(c.name || 'Không tên')}</span>${c.isGroup ? '<span class="pill">👥 Nhóm</span>' : ''}</label>`).join('')
+    : '<div class="empty" style="grid-column:1/-1">Không có ai khớp.</div>';
+}
+const visibleIds = () => [...document.querySelectorAll('#convs [data-conv]')].map((el) => el.dataset.conv);
+async function loadConvs() {
+  if (loadingConvs) return;
+  loadingConvs = true; renderPicker(true);
+  try { const r = await api('POST', '/api/conversations/load'); toast(`Đã tải ${r.count} cuộc trò chuyện`); } catch (e) { toast(e.message, true); }
+  loadingConvs = false; await refresh(); renderPicker(true);
+}
+$('#loadConvs').onclick = loadConvs;
+$('#convSearch').oninput = () => renderPicker(true);
+$('#convTabs').onclick = (e) => { const b = e.target.closest('[data-f]'); if (!b) return; convFilter = b.dataset.f; document.querySelectorAll('#convTabs button').forEach((x) => x.classList.toggle('on', x === b)); renderPicker(true); };
+$('#convs').onchange = (e) => { const cb = e.target.closest('[data-conv]'); if (!cb) return; cb.checked ? picked.add(cb.dataset.conv) : picked.delete(cb.dataset.conv); cb.closest('.pick').classList.toggle('on', cb.checked); renderPicker(); };
+$('#pickAll').onclick = () => { visibleIds().forEach((id) => picked.add(id)); renderPicker(true); };
+$('#pickNone').onclick = () => { visibleIds().forEach((id) => picked.delete(id)); renderPicker(true); };
+$('#pickSave').onclick = async () => {
+  try { const r = await api('POST', '/api/friends/select', { convIds: [...picked] }); toast(`Đã lưu: ${r.total} người/nhóm giữ chuỗi` + (r.added ? ` · thêm ${r.added}` : '') + (r.removed ? ` · bỏ ${r.removed}` : '')); picked = null; }
+  catch (e) { toast(e.message, true); }
+  await refresh(); renderPicker(true);
+};
+
+refresh();
+setInterval(() => { if (!login.busy && !document.activeElement?.matches('.friend input, #convSearch, #time')) refresh(); }, 8000);
+</script>
+</body>
+</html>

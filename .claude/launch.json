@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "giu-chuoi-tiktok",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--watch", "--env-file=.env.local", "dev.js"],
+      "port": 3100
+    }
+  ]
+}

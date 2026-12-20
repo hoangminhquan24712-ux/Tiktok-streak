@@ -1,0 +1,23 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["fra1"],
+  "outputDirectory": "public",
+  "functions": {
+    "api/app.js": {
+      "maxDuration": 300,
+      "supportsCancellation": true,
+      "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
+    },
+    "api/schedule.js": {
+      "maxDuration": 300,
+      "includeFiles": "node_modules/@sparticuz/chromium/bin/**",
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "giu-chuoi": { "schedule": "*/15 * * * *", "function": "api/schedule" }
+  },
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/app?__p=:path*" }
+  ]
+}
