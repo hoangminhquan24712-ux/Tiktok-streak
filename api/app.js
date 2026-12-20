@@ -3,6 +3,7 @@
 import { q, one } from '../lib/db.js';
 import { sha256, randomToken } from '../lib/crypto.js';
 import { nowIn, prevDate, ymd, TZ } from '../lib/time.js';
+import { waitUntil } from '@vercel/functions';
 import { LoginFlow } from '../lib/tiktok.js';
 import { addLog, lockUser, unlockUser, saveLogin, loadConversations, sendFor } from '../lib/store.js';
 
@@ -73,7 +74,10 @@ async function state(req) {
   });
 }
 
-// ---------- Đăng nhập: 1 function giữ trình duyệt, gửi trạng thái về trình duyệt người dùng qua luồng SSE ----------
+// ---------- Đăng nhập: 1 function giữ trình duyệt ≤ 5 phút ----------
+// Lượt đăng nhập chạy độc lập với kết nối của trình duyệt người dùng (waitUntil): trên điện thoại, khi chuyển sang
+// app TikTok để quét QR, trình duyệt bị tạm dừng và ngắt kết nối — lượt đăng nhập vẫn chạy tiếp. Trạng thái được lưu
+// vào bảng logins để trình duyệt hỏi lại (/api/login/status) khi quay về; luồng SSE chỉ để cập nhật nhanh khi đang mở.
 async function loginStart(req) {
   const b = await body(req);
   const method = b.method === 'password' ? 'password' : 'qr';
@@ -86,46 +90,74 @@ async function loginStart(req) {
   }
   const token = randomToken();
   const lid = sha256(token);
-  await q('insert into logins (id) values ($1)', [lid]);
   const deadline = Date.now() + FN_BUDGET - 15_000;
-  const enc = new TextEncoder();
-  let closed = false;
+  await q(`insert into logins (id, method, phase, message, deadline) values ($1, $2, 'starting', 'Đang mở TikTok…', to_timestamp($3 / 1000.0))`,
+    [lid, method, deadline]);
 
+  const sinks = new Set();
+  const emit = (o) => { for (const s of sinks) s(o); };
+  let final = null;
+  const flow = new LoginFlow();
+  let last = '';
+
+  const work = (async () => {
+    try {
+      const res = await flow.run({
+        method, creds, deadline,
+        onUpdate: async () => {
+          const st = flow.status();
+          const key = JSON.stringify([st.state, st.message, st.qr && st.qr.slice(-80), st.shot && st.shot.slice(-80), st.verify]);
+          if (key === last) return;
+          last = key;
+          emit({ type: 'status', ...st, method, deadline });
+          await q('update logins set phase = $2, message = $3, qr = $4, shot = $5, verify = $6, updated_at = now() where id = $1',
+            [lid, st.state, st.message, st.qr, st.shot, st.verify ? JSON.stringify(st.verify) : null]).catch(() => {});
+        },
+        // chỉ huỷ khi người dùng bấm Huỷ — KHÔNG huỷ khi trình duyệt ngắt kết nối
+        isCancelled: async () => Boolean((await one('select cancel from logins where id = $1', [lid]))?.cancel),
+        nextActions: async () => (await q('select id, action from login_actions where login_id = $1 and done_at is null order by id', [lid]))
+          .map((a) => ({ action: a.action, done: (err) => q('update login_actions set done_at = now(), error = $2 where id = $1', [a.id, err]) })),
+      });
+      creds = null;
+      const uid = await saveLogin(res, method);
+      await q(`update logins set state = 'done', phase = 'done', uid = $2, qr = null, shot = null, verify = null, updated_at = now() where id = $1`, [lid, uid]);
+      final = { type: 'done' };
+    } catch (e) {
+      creds = null;
+      await q(`update logins set state = 'error', error = $2, qr = null, shot = null, verify = null, updated_at = now() where id = $1`, [lid, e.message]).catch(() => {});
+      final = { type: 'error', message: e.message };
+    }
+    emit(final);
+  })();
+  waitUntil(work); // giữ function chạy tới khi lượt đăng nhập xong, kể cả khi trình duyệt đã ngắt kết nối
+
+  const enc = new TextEncoder();
+  let sink = null, ping = null;
   const stream = new ReadableStream({
-    async start(controller) {
-      const send = (o) => { if (!closed) try { controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`)); } catch { closed = true; } };
+    start(controller) {
+      let open = true;
+      const finish = () => { if (!open) return; open = false; clearInterval(ping); sinks.delete(sink); try { controller.close(); } catch {} };
+      const send = (o) => { if (!open) return; try { controller.enqueue(enc.encode(`data: ${JSON.stringify(o)}\n\n`)); } catch { finish(); } };
+      sink = (o) => { send(o); if (o.type === 'done' || o.type === 'error') finish(); };
       send({ type: 'id', id: token, deadline });
-      const ping = setInterval(() => send({ type: 'ping', deadline }), 10_000);
-      const flow = new LoginFlow();
-      let last = '';
-      try {
-        const res = await flow.run({
-          method, creds, deadline,
-          onUpdate: async () => {
-            const st = flow.status();
-            const key = JSON.stringify([st.state, st.message, st.qr && st.qr.slice(-80), st.shot && st.shot.slice(-80), st.verify]);
-            if (key !== last) { last = key; send({ type: 'status', ...st, method, deadline }); }
-          },
-          isCancelled: async () => closed || (req.signal && req.signal.aborted) || Boolean((await one('select cancel from logins where id = $1', [lid]))?.cancel),
-          nextActions: async () => (await q('select id, action from login_actions where login_id = $1 and done_at is null order by id', [lid]))
-            .map((a) => ({ action: a.action, done: (err) => q('update login_actions set done_at = now(), error = $2 where id = $1', [a.id, err]) })),
-        });
-        creds = null;
-        const uid = await saveLogin(res, method);
-        await q(`update logins set state = 'done', uid = $2, updated_at = now() where id = $1`, [lid, uid]);
-        send({ type: 'done' });
-      } catch (e) {
-        creds = null;
-        await q('delete from logins where id = $1', [lid]).catch(() => {});
-        send({ type: 'error', message: e.message });
-      } finally {
-        clearInterval(ping);
-        if (!closed) { closed = true; try { controller.close(); } catch {} }
-      }
+      ping = setInterval(() => send({ type: 'ping', deadline }), 10_000);
+      sinks.add(sink);
+      if (final) sink(final);
     },
-    cancel() { closed = true; },
+    cancel() { clearInterval(ping); sinks.delete(sink); }, // trình duyệt ngắt kết nối → chỉ ngừng gửi, lượt đăng nhập vẫn chạy
   });
   return new Response(stream, { headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' } });
+}
+
+// Trình duyệt quay lại sau khi bị ngắt (vd: vừa quét QR trong app TikTok) → hỏi trạng thái lượt đăng nhập
+async function loginStatus(req) {
+  const row = await loginRow(await body(req));
+  if (!row) return json({ type: 'error', message: 'Lượt đăng nhập không còn — bấm lấy mã QR mới.' });
+  if (row.state === 'done' && row.uid) return json({ type: 'done' });
+  if (row.state === 'error') return json({ type: 'error', message: row.error || 'Đăng nhập không thành công' });
+  const deadline = row.deadline ? new Date(row.deadline).getTime() : 0;
+  if (deadline && Date.now() > deadline + 30_000) return json({ type: 'error', message: 'Hết thời gian cho lượt đăng nhập này. Bấm thử lại.' });
+  return json({ type: 'status', state: row.phase, method: row.method, message: row.message, qr: row.qr, shot: row.shot, verify: row.verify, deadline });
 }
 
 async function loginRow(b) {
@@ -137,7 +169,7 @@ async function loginRow(b) {
 async function loginAction(req, kind) {
   const b = await body(req);
   const row = await loginRow(b);
-  if (!row || row.state === 'done') return bad('Lượt đăng nhập đã kết thúc');
+  if (!row || row.state !== 'starting') return bad('Lượt đăng nhập đã kết thúc');
   const { id, ...action } = b;
   const a = await one('insert into login_actions (login_id, action) values ($1, $2) returning id', [row.id, JSON.stringify({ ...action, kind })]);
   for (let i = 0; i < 40; i++) {
@@ -172,6 +204,7 @@ route('POST', 'login/cancel', async (req) => {
   return json({ ok: true });
 }, false);
 route('POST', 'login/claim', loginClaim, false);
+route('POST', 'login/status', loginStatus, false);
 route('POST', 'logout', async (req) => {
   // chỉ đăng xuất trình duyệt này — hệ thống vẫn tự giữ chuỗi
   const tok = cookies(req).gc_sid;

@@ -253,8 +253,26 @@ function tickClock() {
 setInterval(tickClock, 1000);
 
 // ================= ĐĂNG NHẬP =================
-// 1 lượt = 1 function trên Vercel giữ trình duyệt ≤ 5 phút, gửi trạng thái về đây qua luồng SSE
-const login = { id: null, ctrl: null, method: 'qr', deadline: null, busy: false };
+// 1 lượt = 1 function trên Vercel giữ trình duyệt ≤ 5 phút, gửi trạng thái về đây qua luồng SSE.
+// Trên điện thoại, khi chuyển sang app TikTok để quét QR, trình duyệt bị tạm dừng và luồng bị ngắt — lượt đăng nhập
+// trên máy chủ vẫn chạy tiếp; quay lại thì trang hỏi lại trạng thái (/api/login/status) để hoàn tất.
+const login = { id: null, ctrl: null, method: 'qr', deadline: null, busy: false, poll: null, claiming: false, lastQr: '' };
+const LOGIN_KEY = 'gc_login';
+const saveLoginRef = () => { try { sessionStorage.setItem(LOGIN_KEY, JSON.stringify({ id: login.id, method: login.method, deadline: login.deadline })); } catch {} };
+const dropLoginRef = () => { try { sessionStorage.removeItem(LOGIN_KEY); } catch {} };
+
+// Hỏi trạng thái lượt đăng nhập (dùng khi luồng SSE bị ngắt)
+async function pollLoginOnce() {
+  if (!login.id || !login.busy) return;
+  try { await onLoginEvent(await api('POST', '/api/login/status', { id: login.id })); } catch { /* mạng chưa sẵn sàng, thử lại sau */ }
+}
+function resumeLogin(msg) {
+  if (!login.id) return loginIdle('Kết nối bị ngắt — bấm thử lại.', true);
+  if (msg && login.method === 'qr' && !login.lastQr) $('#qrWrap').innerHTML = `<div><div class="spinner"></div>${esc(msg)}</div>`;
+  if (!login.poll) login.poll = setInterval(pollLoginOnce, 1500);
+  pollLoginOnce();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && login.busy && login.id) resumeLogin(); });
 
 function setLoginTab(m) {
   login.method = m;
@@ -270,7 +288,9 @@ function showRemote(on) {
   if (on) { $('#paneQr').hidden = true; $('#panePw').hidden = true; } else setLoginTab(login.method);
 }
 function loginIdle(msg, isErr) {
-  login.busy = false; login.id = null; login.deadline = null;
+  login.busy = false; login.id = null; login.deadline = null; login.lastQr = '';
+  clearInterval(login.poll); login.poll = null;
+  dropLoginRef();
   showRemote(false); renderVerify(null);
   $('#getQr').disabled = false; $('#getQr').textContent = 'Lấy mã QR mới';
   $('#pwSubmit').disabled = false; $('#pwSubmit').textContent = 'Đăng nhập';
@@ -283,7 +303,8 @@ function loginIdle(msg, isErr) {
 
 async function startLogin(payload) {
   if (login.ctrl) login.ctrl.abort();
-  login.busy = true;
+  clearInterval(login.poll);
+  Object.assign(login, { busy: true, id: null, poll: null, claiming: false, lastQr: '' });
   const ctrl = (login.ctrl = new AbortController());
   try {
     const res = await fetch('/api/login/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal });
@@ -304,15 +325,19 @@ async function startLogin(payload) {
         await onLoginEvent(ev);
       }
     }
-    if (!ended && login.busy) loginIdle('Kết nối bị ngắt — bấm thử lại.', true);
+    // luồng bị ngắt giữa chừng (vd: vừa chuyển sang app TikTok) → hỏi lại trạng thái
+    if (!ended && login.busy) resumeLogin('Đang kết nối lại…');
   } catch (e) {
-    if (e.name !== 'AbortError') loginIdle(e.message, true);
+    if (e.name === 'AbortError' || !login.busy) return;
+    if (login.id) resumeLogin('Đang kết nối lại…'); // "Load failed" trên iPhone sau khi quay lại từ app TikTok
+    else loginIdle(e.message, true);
   }
 }
 
 async function onLoginEvent(ev) {
   if (ev.deadline) login.deadline = ev.deadline;
-  if (ev.type === 'id') { login.id = ev.id; return; }
+  if (ev.type === 'id') { login.id = ev.id; saveLoginRef(); return; }
+  if (ev.method && ev.method !== login.method) setLoginTab(ev.method);
   if (ev.type === 'status') {
     if (ev.state === 'interactive' && ev.shot) {
       if ($('#remote').hidden) showRemote(true);
@@ -322,13 +347,15 @@ async function onLoginEvent(ev) {
     } else {
       if (!$('#remote').hidden) { showRemote(false); renderVerify(null); }
       if (login.method === 'qr') {
-        if (ev.state === 'qr' && ev.qr) $('#qrWrap').innerHTML = `<img alt="Mã QR đăng nhập TikTok" src="${ev.qr}"><div class="help" style="color:#555;margin-top:6px">${esc(ev.message)}</div><div class="help timer" id="qrTimer" style="color:#999"></div>`;
+        if (ev.state === 'qr' && ev.qr) { if (ev.qr !== login.lastQr) { login.lastQr = ev.qr; $('#qrWrap').innerHTML = `<img alt="Mã QR đăng nhập TikTok" src="${ev.qr}"><div class="help" style="color:#555;margin-top:6px">${esc(ev.message)}</div><div class="help timer" id="qrTimer" style="color:#999"></div>`; } }
         else $('#qrWrap').innerHTML = `<div><div class="spinner"></div>${esc(ev.message)}</div>`;
       } else { $('#pwSubmit').innerHTML = `<span class="spinner small"></span> ${esc(ev.message)}`; }
     }
     return;
   }
   if (ev.type === 'done') {
+    if (login.claiming) return; // luồng SSE và lượt hỏi lại có thể cùng báo xong
+    login.claiming = true;
     try { await api('POST', '/api/login/claim', { id: login.id }); toast('Đăng nhập thành công 🎉 Cookie đã được lưu'); }
     catch (e) { toast(e.message, true); }
     loginIdle(); await refresh(); return;
@@ -549,7 +576,15 @@ $('#pickSave').onclick = async () => {
   await refresh(); renderPicker(true);
 };
 
-refresh();
+refresh().then(() => {
+  let ref = null;
+  try { ref = JSON.parse(sessionStorage.getItem(LOGIN_KEY) || 'null'); } catch {}
+  if (!ref || !ref.id || (st && st.loggedIn) || Date.now() > (ref.deadline || 0) + 30_000) return dropLoginRef();
+  Object.assign(login, { id: ref.id, deadline: ref.deadline, busy: true });
+  setLoginTab(ref.method || 'qr');
+  $('#getQr').textContent = 'Huỷ';
+  resumeLogin('Đang kết nối lại lượt đăng nhập…');
+});
 setInterval(() => { if (!login.busy && !document.activeElement?.matches('.friend input, #convSearch, #time')) refresh(); }, 8000);
 </script>
 </body>

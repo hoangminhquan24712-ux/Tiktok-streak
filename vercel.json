@@ -5,7 +5,6 @@
   "functions": {
     "api/app.js": {
       "maxDuration": 300,
-      "supportsCancellation": true,
       "includeFiles": "node_modules/@sparticuz/chromium/bin/**"
     },
     "api/schedule.js": {
