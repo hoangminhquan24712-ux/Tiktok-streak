@@ -4,7 +4,7 @@ import { q, one } from '../lib/db.js';
 import { sha256, randomToken } from '../lib/crypto.js';
 import { nowIn, prevDate, ymd, TZ } from '../lib/time.js';
 import { waitUntil } from '@vercel/functions';
-import { LoginFlow } from '../lib/tiktok.js';
+import { LoginFlow, parseCookies, loginWithCookies } from '../lib/tiktok.js';
 import { addLog, lockUser, unlockUser, saveLogin, loadConversations, sendFor } from '../lib/store.js';
 
 const SESSION_DAYS = 180;
@@ -190,6 +190,20 @@ async function loginClaim(req) {
   return json({ ok: true }, 200, { 'set-cookie': setCookie(req, 'gc_sid', token, SESSION_DAYS * 86400) });
 }
 
+// Đăng nhập bằng cookie người dùng tự xuất từ trình duyệt đã đăng nhập TikTok.
+// Cookie chỉ dùng để kiểm tra + lưu (mã hoá) — không ghi log, không trả lại cho trình duyệt.
+async function loginCookie(req) {
+  const b = await body(req);
+  let cookies;
+  try { cookies = parseCookies(b.cookies); } catch (e) { return bad(e.message); }
+  let res;
+  try { res = await loginWithCookies(cookies); } catch (e) { return bad(e.message); }
+  const uid = await saveLogin(res, 'cookie');
+  const token = randomToken();
+  await q('insert into web_sessions (token_hash, uid) values ($1, $2)', [sha256(token), uid]);
+  return json({ ok: true, uniqueId: res.profile.uniqueId }, 200, { 'set-cookie': setCookie(req, 'gc_sid', token, SESSION_DAYS * 86400) });
+}
+
 // ---------- Định tuyến ----------
 const routes = [];
 const route = (method, pattern, handler, auth = true) => routes.push({ method, re: new RegExp('^' + pattern + '$'), handler, auth });
@@ -205,6 +219,7 @@ route('POST', 'login/cancel', async (req) => {
 }, false);
 route('POST', 'login/claim', loginClaim, false);
 route('POST', 'login/status', loginStatus, false);
+route('POST', 'login/cookie', loginCookie, false);
 route('POST', 'logout', async (req) => {
   // chỉ đăng xuất trình duyệt này — hệ thống vẫn tự giữ chuỗi
   const tok = cookies(req).gc_sid;

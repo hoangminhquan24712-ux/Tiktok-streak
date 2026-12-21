@@ -119,7 +119,8 @@
     <div class="card warn" id="expired" hidden></div>
     <div class="tabs" id="loginTabs" style="display:flex;margin-bottom:12px">
       <button data-m="qr" class="on grow">Mã QR</button>
-      <button data-m="password" class="grow">Tài khoản & mật khẩu</button>
+      <button data-m="password" class="grow">Mật khẩu</button>
+      <button data-m="cookie" class="grow">Cookie</button>
     </div>
 
     <div class="card" id="paneQr">
@@ -139,6 +140,15 @@
       </form>
       <div class="help" id="pwMsg" style="margin-top:8px"></div>
       <div class="help" style="margin-top:10px">🔒 Mật khẩu chỉ dùng để điền vào trang đăng nhập của TikTok trong lượt này, <b>không được lưu</b>. Sau khi đăng nhập, cookie được lưu (mã hoá) để không phải đăng nhập lại.</div>
+    </div>
+
+    <div class="card" id="paneCookie" hidden>
+      <form class="form" id="cookieForm">
+        <textarea id="cookieInput" name="cookies" placeholder="Dán cookie TikTok vào đây (JSON từ Cookie-Editor, file cookies.txt, hoặc chuỗi sessionid=...)" spellcheck="false" style="min-height:115px;font-family:ui-monospace,monospace;font-size:13px"></textarea>
+        <button class="primary" type="submit" id="cookieSubmit">Đăng nhập bằng Cookie</button>
+      </form>
+      <div class="help" id="cookieMsg" style="margin-top:8px"></div>
+      <div class="help" style="margin-top:10px">🍪 Đăng nhập TikTok trên trình duyệt của bạn, rồi chép cookie (cần có <code>sessionid</code> — dùng tiện ích Cookie-Editor dạng JSON hoặc DevTools). Cookie sẽ được kiểm tra và mã hoá lưu lại.</div>
     </div>
 
     <div class="card" id="remote" hidden>
@@ -286,13 +296,14 @@ function setLoginTab(m) {
   document.querySelectorAll('#loginTabs button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
   $('#paneQr').hidden = m !== 'qr' || !$('#remote').hidden;
   $('#panePw').hidden = m !== 'password' || !$('#remote').hidden;
+  $('#paneCookie').hidden = m !== 'cookie' || !$('#remote').hidden;
 }
 $('#loginTabs').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b && !login.busy) setLoginTab(b.dataset.m); };
 function showRemote(on) {
   $('#remote').hidden = !on;
   $('#loginBox').classList.toggle('wide', on);
   $('#loginTabs').hidden = on;
-  if (on) { $('#paneQr').hidden = true; $('#panePw').hidden = true; } else setLoginTab(login.method);
+  if (on) { $('#paneQr').hidden = true; $('#panePw').hidden = true; $('#paneCookie').hidden = true; } else setLoginTab(login.method);
 }
 function loginIdle(msg, isErr) {
   login.busy = false; login.id = null; login.deadline = null; login.lastQr = '';
@@ -301,8 +312,10 @@ function loginIdle(msg, isErr) {
   showRemote(false); renderVerify(null);
   $('#getQr').disabled = false; $('#getQr').textContent = 'Lấy mã QR mới';
   $('#pwSubmit').disabled = false; $('#pwSubmit').textContent = 'Đăng nhập';
+  $('#cookieSubmit').disabled = false; $('#cookieSubmit').textContent = 'Đăng nhập bằng Cookie';
   if (msg) {
     if (login.method === 'qr') $('#qrWrap').innerHTML = `<div style="color:${isErr ? '#c0392b' : '#555'}">${esc(msg)}</div>`;
+    else if (login.method === 'cookie') $('#cookieMsg').textContent = msg;
     else $('#pwMsg').textContent = msg;
     if (isErr) toast(msg, true);
   }
@@ -384,6 +397,24 @@ $('#pwForm').onsubmit = (e) => {
   $('#pwSubmit').disabled = true; $('#pwSubmit').innerHTML = '<span class="spinner small"></span> Đang mở TikTok…';
   startLogin({ method: 'password', username: f.get('username'), password: f.get('password') });
   $('#pwInput').value = ''; // không giữ mật khẩu trên trang
+};
+$('#cookieForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const cookies = $('#cookieInput').value.trim();
+  if (!cookies) return toast('Hãy dán cookie TikTok trước', true);
+  login.busy = true;
+  $('#cookieMsg').textContent = '';
+  $('#cookieSubmit').disabled = true;
+  $('#cookieSubmit').innerHTML = '<span class="spinner small"></span> Đang kiểm tra cookie với TikTok…';
+  try {
+    const r = await api('POST', '/api/login/cookie', { cookies });
+    $('#cookieInput').value = '';
+    toast(`Đăng nhập thành công${r.uniqueId ? ' @' + r.uniqueId : ''} 🎉 Cookie đã được lưu`);
+    loginIdle();
+    await refresh();
+  } catch (er) {
+    loginIdle(er.message, true);
+  }
 };
 $('#cancelLogin').onclick = async () => {
   const id = login.id, ctrl = login.ctrl;
