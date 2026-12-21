@@ -125,7 +125,7 @@
 
     <div class="card" id="paneQr">
       <div class="qr-wrap" id="qrWrap">Bấm nút bên dưới để lấy mã QR</div>
-      <div class="help" style="margin-bottom:12px">Trên điện thoại: mở app <b>TikTok</b> → bấm biểu tượng <b>quét mã</b> (ở ô tìm kiếm hoặc trang Hồ sơ) → quét → <b>Xác nhận đăng nhập</b>. Mỗi lượt có <b>5 phút</b>.</div>
+      <div class="help" style="margin-bottom:12px">Trên điện thoại: mở app <b>TikTok</b> → bấm biểu tượng <b>quét mã</b> (ở ô tìm kiếm hoặc trang Hồ sơ) → quét → <b>Xác nhận đăng nhập</b>. Mỗi lượt có <b id="loginMin">5</b> phút.</div>
       <button class="primary full" id="getQr">Lấy mã QR</button>
     </div>
 
@@ -155,6 +155,7 @@
       <div class="row" style="margin-bottom:8px"><b class="grow">Màn hình TikTok</b><span class="pill warn timer" id="timer"></span><button class="ghost" id="cancelLogin">Huỷ</button></div>
       <div class="help" id="remoteMsg" style="margin-bottom:10px"></div>
       <div id="verifyBox" hidden>
+        <button type="button" class="ghost" id="vBack" hidden style="margin-bottom:8px;padding:6px 12px">‹ Quay lại chọn cách xác minh khác</button>
         <div class="vtitle" id="vTitle"></div>
         <div class="sub vmsg" id="vDesc"></div>
         <div class="vitems" id="vItems"></div>
@@ -162,6 +163,12 @@
           <input id="vCode" class="grow" inputmode="numeric" autocomplete="one-time-code" placeholder="Nhập mã xác minh TikTok gửi cho bạn" maxlength="12">
           <button class="primary" id="vCodeBtn">Xác nhận mã</button>
         </div>
+        <form class="row" id="vPwRow" hidden style="margin-top:10px;flex-wrap:nowrap" autocomplete="off">
+          <input id="vPw" class="grow" type="password" placeholder="Nhập mật khẩu TikTok của bạn" autocomplete="current-password" maxlength="128">
+          <button type="button" class="ghost" id="vPwShow" title="Hiện/ẩn mật khẩu">👁</button>
+          <button class="primary" type="submit" id="vPwBtn">Xác nhận</button>
+        </form>
+        <div class="help" id="vPwNote" hidden style="margin-top:6px">🔒 Mật khẩu được mã hoá khi chuyển tới TikTok và xoá ngay sau khi điền, không được lưu.</div>
         <div class="help" style="margin:12px 0 6px">Hoặc bấm trực tiếp trên màn hình TikTok bên dưới:</div>
       </div>
       <img id="remoteImg" alt="Màn hình đăng nhập TikTok" draggable="false">
@@ -427,7 +434,7 @@ $('#cancelLogin').onclick = async () => {
 let verifyKey = '';
 const methodIcon = (t) => /mail|@/i.test(t) ? '📧' : /SMS|điện thoại|phone/i.test(t) ? '📱' : /ứng dụng|app|authenticator/i.test(t) ? '🔐' : /mật khẩu|password/i.test(t) ? '🔑' : '';
 function renderVerify(v) {
-  $('#verifyBox').hidden = !v || (!v.items.length && !v.codeBoxes);
+  $('#verifyBox').hidden = !v || (!v.items.length && !v.codeBoxes && !v.passwordBox && !v.hasBack);
   if (!v) { verifyKey = ''; return; }
   const key = JSON.stringify(v);
   if (key === verifyKey) return;
@@ -449,6 +456,11 @@ function renderVerify(v) {
   }).join('');
   $('#vCodeRow').hidden = !v.codeBoxes;
   if (v.codeBoxes && codeStepChanged) setTimeout(() => $('#vCode').focus(), 50);
+  const pwChanged = !$('#vPwRow').hidden !== Boolean(v.passwordBox);
+  $('#vPwRow').hidden = !v.passwordBox;
+  $('#vPwNote').hidden = !v.passwordBox;
+  if (v.passwordBox && pwChanged) setTimeout(() => $('#vPw').focus(), 50);
+  $('#vBack').hidden = !v.hasBack;
 }
 async function loginAct(path, a, btn) {
   if (!login.id) return;
@@ -465,6 +477,16 @@ $('#vCodeBtn').onclick = () => {
   loginAct('/api/login/verify', { type: 'code', code }, $('#vCodeBtn'));
 };
 $('#vCode').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#vCodeBtn').click(); } };
+$('#vPwShow').onclick = () => { const i = $('#vPw'); i.type = i.type === 'password' ? 'text' : 'password'; };
+$('#vPwRow').onsubmit = (e) => {
+  e.preventDefault();
+  const secret = $('#vPw').value;
+  if (!secret) return toast('Nhập mật khẩu trước', true);
+  $('#vPw').value = ''; // không giữ mật khẩu trên trang
+  verifyKey = '';
+  loginAct('/api/login/verify', { type: 'secret', secret }, $('#vPwBtn'));
+};
+$('#vBack').onclick = () => { verifyKey = ''; loginAct('/api/login/verify', { type: 'back' }, $('#vBack')); };
 
 // Bấm / kéo trên ảnh → trình duyệt ẩn trên Vercel (toạ độ theo kích thước thật của trang TikTok).
 // Điện thoại: chạm nhẹ = bấm, vuốt = cuộn trang (KHÔNG gửi gì sang TikTok); chỉ khi bật "✋ Kéo" thì vuốt mới thành kéo.
@@ -509,6 +531,7 @@ let editingMsgs = false;
 function render() {
   const s = st;
   $('#login').hidden = s.loggedIn; $('#app').hidden = !s.loggedIn;
+  if (s.loginMinutes) $('#loginMin').textContent = s.loginMinutes;
   if (!s.loggedIn) {
     const ex = s.expired;
     $('#expired').hidden = !ex;
@@ -528,9 +551,10 @@ function render() {
   $('#enabled').checked = s.enabled;
   $('#enabledText').textContent = s.enabled ? 'Tự gửi: Bật' : 'Tự gửi: Tắt';
   if (document.activeElement !== $('#time')) $('#time').value = s.time;
-  const [h, m] = s.time.split(':').map(Number), end = h * 60 + m + 30;
-  $('#window').textContent = `gửi trong khoảng ${s.time}–${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
-  $('#window').title = 'Gói Vercel Hobby chạy lịch mỗi 15 phút và có thể lệch tối đa 15 phút';
+  const win = s.sendWindowMin || 30;
+  const [h, m] = s.time.split(':').map(Number), end = h * 60 + m + win;
+  $('#window').textContent = win <= 2 ? `gửi lúc ${s.time}` : `gửi trong khoảng ${s.time}–${String(Math.floor(end / 60) % 24).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}`;
+  $('#window').title = win <= 2 ? 'Lịch chạy mỗi phút' : 'Lịch chạy định kỳ và có thể trễ tới ' + win + ' phút';
   if (!editingMsgs) $('#messages').value = s.messages.join('\n');
   $('#sendAll').disabled = s.running || !s.friends.length;
 

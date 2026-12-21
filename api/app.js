@@ -1,14 +1,17 @@
 // 🔥 Giữ chuỗi TikTok — toàn bộ API (1 Vercel Function, Node.js). vercel.json chuyển /api/* về đây.
 // Mỗi việc cần TikTok (đăng nhập, tải bạn bè, gửi tin) chạy Chromium ngay trong function, tối đa 5 phút (gói Hobby).
 import { q, one } from '../lib/db.js';
-import { sha256, randomToken } from '../lib/crypto.js';
+import { sha256, randomToken, encryptJson, decryptJson } from '../lib/crypto.js';
 import { nowIn, prevDate, ymd, TZ } from '../lib/time.js';
 import { waitUntil } from '@vercel/functions';
 import { LoginFlow, parseCookies, loginWithCookies } from '../lib/tiktok.js';
 import { addLog, lockUser, unlockUser, saveLogin, loadConversations, sendFor } from '../lib/store.js';
 
 const SESSION_DAYS = 180;
-const FN_BUDGET = 280_000; // < 300 giây của gói Hobby
+// Thời gian tối đa cho 1 lượt đăng nhập / gửi tin. Vercel Hobby: < 300 giây. VPS: đặt LOGIN_BUDGET_MS lớn hơn.
+const FN_BUDGET = Number(process.env.LOGIN_BUDGET_MS || 280_000);
+// Lịch gửi có thể trễ bao nhiêu phút (Vercel Hobby: lịch 15 phút + lệch 15 phút ≈ 30; VPS chạy mỗi phút ≈ 1)
+const SEND_WINDOW_MIN = Number(process.env.SEND_WINDOW_MIN || 30);
 
 // ---------- Tiện ích HTTP ----------
 const json = (obj, status = 200, headers = {}) =>
@@ -47,7 +50,7 @@ async function activeUid(req) {
 
 // ---------- Trạng thái ----------
 async function state(req) {
-  const base = { serverTime: Date.now(), serverTz: TZ };
+  const base = { serverTime: Date.now(), serverTz: TZ, sendWindowMin: SEND_WINDOW_MIN, loginMinutes: Math.round((FN_BUDGET - 15_000) / 60_000) };
   const uid = await sessionUid(req);
   if (!uid) return json({ ...base, loggedIn: false });
   const u = await one(`select uid, unique_id, nickname, avatar, login_method, enabled, send_time, messages, conversations, conversations_at,
@@ -116,7 +119,13 @@ async function loginStart(req) {
         // chỉ huỷ khi người dùng bấm Huỷ — KHÔNG huỷ khi trình duyệt ngắt kết nối
         isCancelled: async () => Boolean((await one('select cancel from logins where id = $1', [lid]))?.cancel),
         nextActions: async () => (await q('select id, action from login_actions where login_id = $1 and done_at is null order by id', [lid]))
-          .map((a) => ({ action: a.action, done: (err) => q('update login_actions set done_at = now(), error = $2 where id = $1', [a.id, err]) })),
+          .map((a) => {
+            let action = a.action;
+            if (action.enc) { try { action = { ...action, secret: decryptJson(action.enc).v }; } catch { action = { ...action, type: 'invalid' }; } delete action.enc; }
+            // xong thì xoá mật khẩu đã mã hoá / mã xác minh khỏi database
+            return { action, done: (err) => q(`update login_actions set done_at = now(), error = $2,
+              action = (action - 'enc' - 'code' - 'secret') || '{"redacted": true}'::jsonb where id = $1`, [a.id, err]) };
+          }),
       });
       creds = null;
       const uid = await saveLogin(res, method);
@@ -171,6 +180,12 @@ async function loginAction(req, kind) {
   const row = await loginRow(b);
   if (!row || row.state !== 'starting') return bad('Lượt đăng nhập đã kết thúc');
   const { id, ...action } = b;
+  // Mật khẩu (bước "Nhập mật khẩu" của TikTok) KHÔNG lưu dạng chữ thường: mã hoá, giải mã khi dùng rồi xoá
+  if (action.type === 'secret') {
+    if (typeof action.secret !== 'string' || !action.secret || action.secret.length > 128) return bad('Mật khẩu không hợp lệ');
+    action.enc = encryptJson({ v: action.secret });
+    delete action.secret;
+  }
   const a = await one('insert into login_actions (login_id, action) values ($1, $2) returning id', [row.id, JSON.stringify({ ...action, kind })]);
   for (let i = 0; i < 40; i++) {
     await sleep(300);
